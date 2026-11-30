@@ -206,6 +206,79 @@ main { flex: 1; padding-block: var(--gap-l) calc(var(--gap-l) * 1.4); }
   text-align: justify;
 }
 
+/* 详情页 Markdown 正文 */
+.issue-body.md { margin-top: var(--gap-m); opacity: 1; }
+
+.issue-body.md p { margin-bottom: calc(var(--gap-s) * 1.2); }
+
+.issue-body.md h3 {
+  font-size: calc(21px * var(--site-type));
+  color: var(--site-accent);
+  letter-spacing: 0.04em;
+  margin: var(--gap-l) 0 var(--gap-m);
+  padding-bottom: calc(var(--gap-s) * 0.5);
+  border-bottom: 1px solid var(--site-border);
+}
+
+.issue-body.md h4 {
+  font-size: calc(17px * var(--site-type));
+  color: var(--site-fg);
+  margin: var(--gap-m) 0 var(--gap-s);
+}
+
+.issue-body.md ul,
+.issue-body.md ol { margin: 0 0 calc(var(--gap-s) * 1.2); padding-left: 1.4em; }
+
+.issue-body.md li { margin-bottom: calc(var(--gap-s) * 0.5); }
+
+.issue-body.md li::marker { color: var(--site-accent); }
+
+.issue-body.md strong { color: var(--site-accent); font-weight: 700; }
+
+.issue-body.md blockquote {
+  border-left: 3px solid var(--site-accent);
+  background: rgba(217, 169, 95, 0.06);
+  border-radius: 0 calc(var(--site-radius) * 0.6) calc(var(--site-radius) * 0.6) 0;
+  padding: calc(var(--gap-s) * 0.9) var(--gap-m);
+  margin-bottom: var(--gap-m);
+  font-family: var(--sans);
+  font-size: calc(13.5px * var(--site-type));
+  color: var(--site-muted);
+  line-height: 1.9;
+}
+
+.issue-body.md hr {
+  border: none;
+  border-top: 1px dashed var(--site-border);
+  margin-block: var(--gap-m);
+}
+
+.issue-body.md .md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: calc(13.5px * var(--site-type));
+  margin-bottom: var(--gap-m);
+}
+
+.issue-body.md .md-table th {
+  background: var(--site-surface);
+  color: var(--site-accent);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: left;
+}
+
+.issue-body.md .md-table th,
+.issue-body.md .md-table td {
+  border: 1px solid var(--site-border);
+  padding: calc(var(--gap-s) * 0.6) calc(var(--gap-s) * 0.85);
+  vertical-align: top;
+  line-height: 1.7;
+}
+
+.issue-body.md .md-table tr:nth-child(even) td { background: rgba(19, 24, 38, 0.5); }
+
 .issue-figure {
   align-self: start;
   border: 1px solid var(--site-border);

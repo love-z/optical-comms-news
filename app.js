@@ -58,6 +58,87 @@
     return WM + esc(text) + WM;
   }
 
+  /* ---------- 轻量 Markdown 渲染（正文用） ----------
+     支持：## / ### 标题、- 与 1. 列表、| 表格、> 引用、**加粗**、--- 分割线 */
+  function inlineMd(s) {
+    return esc(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  }
+
+  function splitRow(row) {
+    return row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|")
+      .map(function (c) { return c.trim(); });
+  }
+
+  function isTableStart(lines, idx) {
+    return /^\s*\|/.test(lines[idx] || "") &&
+      /^\s*\|?[\s:|-]*-[\s:|-]*\|\s*$/.test(lines[idx + 1] || "");
+  }
+
+  function renderMarkdown(src) {
+    var lines = String(src || "").replace(/\r\n/g, "\n").split("\n");
+    var html = "";
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (!line.trim()) { i++; continue; }
+
+      if (isTableStart(lines, i)) {
+        var head = splitRow(line);
+        i += 2;
+        var rows = [];
+        while (i < lines.length && /^\s*\|/.test(lines[i])) { rows.push(splitRow(lines[i])); i++; }
+        html += '<table class="md-table"><thead><tr>' +
+          head.map(function (c) { return "<th>" + inlineMd(c) + "</th>"; }).join("") +
+          "</tr></thead><tbody>" +
+          rows.map(function (r) {
+            return "<tr>" + r.map(function (c) { return "<td>" + inlineMd(c) + "</td>"; }).join("") + "</tr>";
+          }).join("") +
+          "</tbody></table>";
+        continue;
+      }
+      if (/^###\s+/.test(line)) { html += "<h4>" + inlineMd(line.replace(/^###\s+/, "")) + "</h4>"; i++; continue; }
+      if (/^##\s+/.test(line)) { html += "<h3>" + inlineMd(line.replace(/^##\s+/, "")) + "</h3>"; i++; continue; }
+      if (/^#\s+/.test(line)) { html += "<h3>" + inlineMd(line.replace(/^#\s+/, "")) + "</h3>"; i++; continue; }
+      if (/^-{3,}\s*$/.test(line)) { html += "<hr>"; i++; continue; }
+      if (/^>\s?/.test(line)) {
+        var bq = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) { bq.push(lines[i].replace(/^>\s?/, "")); i++; }
+        html += "<blockquote>" + bq.map(inlineMd).join("<br>") + "</blockquote>";
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(line)) {
+        var ul = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) { ul.push(lines[i].replace(/^\s*[-*]\s+/, "")); i++; }
+        html += "<ul>" + ul.map(function (t) { return "<li>" + inlineMd(t) + "</li>"; }).join("") + "</ul>";
+        continue;
+      }
+      if (/^\s*\d+[.、]\s*/.test(line)) {
+        var ol = [];
+        while (i < lines.length && /^\s*\d+[.、]\s*/.test(lines[i])) { ol.push(lines[i].replace(/^\s*\d+[.、]\s*/, "")); i++; }
+        html += "<ol>" + ol.map(function (t) { return "<li>" + inlineMd(t) + "</li>"; }).join("") + "</ol>";
+        continue;
+      }
+      var para = [];
+      while (i < lines.length && lines[i].trim() &&
+        !/^(#{1,3}\s|>\s?|\s*[-*]\s|\s*\d+[.、]\s|\|)/.test(lines[i]) &&
+        !/^-{3,}\s*$/.test(lines[i])) { para.push(lines[i]); i++; }
+      html += "<p>" + para.map(inlineMd).join("<br>") + "</p>";
+    }
+    return html;
+  }
+
+  // 首页摘要：剥掉 Markdown 标记，取第一段较长的正文做导读
+  function plainExcerpt(src, max) {
+    var lines = String(src || "").replace(/\r\n/g, "\n").split("\n");
+    var limit = max || 160;
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].replace(/^#+\s*/, "").replace(/^\s*[-*]\s+/, "")
+        .replace(/\*\*/g, "").trim();
+      if (t.length >= 20) return t.length > limit ? t.slice(0, limit) + "……" : t;
+    }
+    return "";
+  }
+
   /* ---------- 渲染片段 ---------- */
   function metaLine(issue) {
     return '<div class="issue-meta">' +
@@ -90,7 +171,7 @@
       '<h2 class="issue-title"><a href="#/issue/' + encodeURIComponent(issue.id) + '">' + esc(issue.title) + "</a></h2>" +
       metaLine(issue) +
       '<p class="issue-summary">' + esc(issue.summary || "") + "</p>" +
-      '<p class="issue-body">' + wmText(issue.body || "") + "</p>" +
+      '<p class="issue-body">' + wmText(plainExcerpt(issue.body) || plainExcerpt(issue.summary)) + "</p>" +
       '<a class="read-more" href="#/issue/' + encodeURIComponent(issue.id) + '">阅读全文 →</a>' + link +
       "</div>" +
       figureBlock(issue) +
@@ -181,7 +262,7 @@
       metaLine(issue) +
       (issue.summary ? '<p class="issue-summary">' + esc(issue.summary) + "</p>" : "") +
       figureBlock(issue) +
-      '<p class="issue-body" style="margin-top:var(--gap-m)">' + wmText(issue.body || "") + "</p>" +
+      '<div class="issue-body md">' + WM + renderMarkdown(issue.body || "") + WM + "</div>" +
       '<div class="article-actions">' + esc(DATA.author || "") +
       " · 转载请附上本文链接并注明出处（正文含隐形数字水印）" + link +
       "</div></article>";
