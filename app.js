@@ -61,7 +61,10 @@
   /* ---------- 轻量 Markdown 渲染（正文用） ----------
      支持：## / ### 标题、- 与 1. 列表、| 表格、> 引用、**加粗**、--- 分割线 */
   function inlineMd(s) {
-    return esc(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    return esc(s)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   }
 
   function splitRow(row) {
@@ -132,6 +135,7 @@
     var lines = String(src || "").replace(/\r\n/g, "\n").split("\n");
     var limit = max || 160;
     for (var i = 0; i < lines.length; i++) {
+      if (/^(>|\||-{3,})/.test(lines[i].trim())) continue;
       var t = lines[i].replace(/^#+\s*/, "").replace(/^\s*[-*]\s+/, "")
         .replace(/\*\*/g, "").trim();
       if (t.length >= 20) return t.length > limit ? t.slice(0, limit) + "……" : t;
