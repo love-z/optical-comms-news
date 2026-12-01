@@ -8,8 +8,10 @@
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+
+<!-- 第一层：报头（滚动时让位给吸顶导航） -->
 <header class="masthead">
-  <div class="wrap masthead-inner">
+  <div class="wrap masthead-top">
     <a class="brand" href="#/">
       <span class="brand-mark">光</span>
       <span class="brand-text">
@@ -17,25 +19,52 @@
         <em id="site-tagline">每日十分钟，读懂光通信产业</em>
       </span>
     </a>
-    <nav class="tabs" id="main-nav" aria-label="栏目导航">
-      <a href="#/" data-tab="home">首页</a>
-      <a href="#/daily" data-tab="daily">日刊</a>
-      <a href="#/weekly" data-tab="weekly">周刊</a>
-      <a href="#/monthly" data-tab="monthly">月刊</a>
-    </nav>
-    <div class="today" id="today-label"></div>
+    <div class="masthead-meta">
+      <span id="today-label"></span>
+      <span class="chip" id="issue-count"></span>
+    </div>
   </div>
-  <div class="wrap rule-double"></div>
 </header>
+
+<!-- 第二层：吸顶导航条 -->
+<nav class="navbar" id="main-nav" aria-label="栏目导航">
+  <div class="wrap nav-inner">
+    <a href="#/" data-tab="home">首页</a>
+    <a href="#/daily" data-tab="daily">日刊</a>
+    <a href="#/weekly" data-tab="weekly">周刊</a>
+    <a href="#/monthly" data-tab="monthly">月刊</a>
+    <a href="#/archive" data-tab="archive">归档</a>
+    <span class="nav-tag">OPTICAL COMMS DAILY · AI EDITED</span>
+  </div>
+</nav>
 
 <main class="wrap" id="app" aria-live="polite"></main>
 
 <footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-col footer-brand">
+      <span class="brand-mark">光</span>
+      <strong>光通信行业新闻（AI生成版）</strong>
+      <p>覆盖 CPO / 硅光 / 光模块 / 光纤光缆产业链，每日更新，AI 生成整理。</p>
+    </div>
+    <div class="footer-col">
+      <h4>栏目</h4>
+      <ul>
+        <li><a href="#/daily">日刊</a></li>
+        <li><a href="#/weekly">周刊</a></li>
+        <li><a href="#/monthly">月刊</a></li>
+        <li><a href="#/archive">全部归档</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>声明</h4>
+      <p>本站内容受著作权法保护，未经授权请勿转载或镜像；转载请完整注明出处并保留本文隐形数字水印。</p>
+    </div>
+  </div>
   <div class="wrap">
     <div class="rule-double footer-rule"></div>
     <p class="copyright">
       © 2026 光通信行业新闻（AI生成版） · 保留所有权利<br>
-      本站内容受著作权法保护，未经授权请勿转载或镜像；转载请完整注明出处并保留本文隐形数字水印。<br>
       <span id="footer-author">作者：QQ3067441622</span>
     </p>
   </div>
