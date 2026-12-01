@@ -2,13 +2,19 @@
    应用逻辑：渲染 / 路由 / 归档 / 隐形水印
    v3 布局改版：头版 Hero + 右侧热榜 rail + 栏目集群 + 图文信息流
    （参考 36氪 / 虎嗅 / TechCrunch / The Verge 首页范式）
+   v4 快讯机制：type "flash" 每日链接盘点——
+   · 快讯只占固定栏目位（首页 Hero 下快讯条），不进头版、不进热榜、
+     不参与上一期/下一期，主刊权重不受影响；
+   · 快讯详情页为链接目录模板（带编辑点评 + 水印），出口指回当日主刊；
+   · 日刊/周刊/月刊详情页自动挂“同期快讯”回链；
+   · 信息流按日期分桶，同一天多篇时收进同一个日期章。
    日常更新不需要修改本文件，只需编辑 content.js
    ============================================================ */
 (function () {
   "use strict";
 
   var DATA = window.SITE_CONTENT || { issues: [] };
-  var TYPE_NAMES = { daily: "日刊", weekly: "周刊", monthly: "月刊" };
+  var TYPE_NAMES = { daily: "日刊", weekly: "周刊", monthly: "月刊", flash: "快讯" };
   var TYPE_SUBS = {
     daily: "每天十分钟，读懂光通信产业",
     weekly: "一周脉络，一次看完",
@@ -50,6 +56,24 @@
 
   function findIssue(id) {
     var m = DATA.issues.filter(function (i) { return i.id === id; });
+    return m[0] || null;
+  }
+
+  /* ---------- 快讯（flash）：固定栏目位，不参与主刊权重竞争 ---------- */
+  function mainIssues() {
+    return sortedIssues().filter(function (i) { return i.type !== "flash"; });
+  }
+
+  function flashIssues() {
+    return sortedIssues().filter(function (i) { return i.type === "flash"; });
+  }
+
+  function latestFlash() {
+    return flashIssues()[0] || null;
+  }
+
+  function flashByDate(date) {
+    var m = flashIssues().filter(function (i) { return i.date === date; });
     return m[0] || null;
   }
 
@@ -241,17 +265,59 @@
       "</div></a>";
   }
 
-  // 信息流条目：左缩略图 + 右文
-  function listItem(issue) {
+  // 信息流条目：左缩略图 + 右文（opts.skipDate：日期章下收起重复日期）
+  function listItem(issue, opts) {
+    var o = opts || {};
     return '<a class="list-item" href="' + issueUrl(issue) + '">' +
       thumb(issue, "feed-thumb") +
       '<div class="feed-main">' +
       '<div class="feed-meta"><span class="tag">' + esc(TYPE_NAMES[issue.type] || "") + "</span>" +
-      esc(issue.issueNo || "") + '<span class="sep">·</span>' + fmtDate(issue.date) + "</div>" +
+      esc(issue.issueNo || "") +
+      (o.skipDate ? "" : '<span class="sep">·</span>' + fmtDate(issue.date)) + "</div>" +
       "<h3>" + esc(issue.title) + "</h3>" +
       "<p>" + esc(plainExcerpt(issue.summary, 110) || "") + "</p>" +
       '<span class="more">全文 →</span></div>' +
       "</a>";
+  }
+
+  // 按日期分桶的信息流：同一天多篇收进同一个日期章（The Verge date stamp 式）
+  function feedGroups(list) {
+    var html = "";
+    var i = 0;
+    while (i < list.length) {
+      var d = list[i].date;
+      var group = [];
+      while (i < list.length && list[i].date === d) { group.push(list[i]); i++; }
+      if (group.length > 1) {
+        html += '<div class="feed-day">' + fmtDate(d) +
+          "<small>当日 " + group.length + " 篇</small></div>";
+        html += group.map(function (it) { return listItem(it, { skipDate: true }); }).join("");
+      } else {
+        html += listItem(group[0]);
+      }
+    }
+    return html;
+  }
+
+  // 首页快讯条：Hero 下方的固定栏目位（36氪快讯带 / Verge Quick Posts 式）
+  function flashBar(flash) {
+    if (!flash) return "";
+    var links = flash.links || [];
+    if (!links.length) return "";
+    var shown = links.slice(0, 4);
+    return '<section class="flash-bar">' +
+      '<div class="flash-head"><b>今日快讯</b><span>/ Today in Optics · ' +
+      shortDate(flash.date) + "</span></div>" +
+      '<ul class="flash-list">' + shown.map(function (l, k) {
+        return "<li><a href=\"" + esc(l.u) + '" target="_blank" rel="noopener">' +
+          '<span class="fl-no">' + (k + 1) + "</span>" +
+          '<span class="fl-title">' + esc(l.t) + "</span>" +
+          '<span class="fl-src">' + esc(l.src) + "</span>" +
+          '<span class="fl-ext">↗</span></a></li>';
+      }).join("") + "</ul>" +
+      '<a class="flash-all" href="' + issueUrl(flash) + '">全部 ' + links.length +
+      " 条，含编辑点评 →</a>" +
+      "</section>";
   }
 
   function label(title, sub) {
@@ -261,7 +327,7 @@
 
   /* ---------- 页面 ---------- */
   function pageHome() {
-    var all = sortedIssues();
+    var all = mainIssues();
     if (!all.length) return '<div class="empty">暂无内容，请先编辑 content.js 添加一期新闻。</div>';
     var latest = all[0];
     var rankList = all.slice(1, 7);
@@ -270,12 +336,13 @@
     return '<div class="home-grid">' +
       '<div class="home-main">' +
       leadBlock(latest) +
+      flashBar(latestFlash()) +
       label("栏目速览", "日更 · 周汇 · 月深") +
       '<div class="cluster-grid">' +
       ["daily", "weekly", "monthly"].map(function (t) { return sideCard(byType(t)[0]); }).join("") +
       "</div>" +
       label("近期更新", "按发布时间排序") +
-      '<div class="issue-list">' + feed.map(listItem).join("") + "</div>" +
+      '<div class="issue-list">' + feedGroups(feed) + "</div>" +
       '<p class="archive-cta"><a href="#/archive">浏览全部历史期数（按日期归档）→</a></p>' +
       "</div>" +
       '<aside class="home-side">' +
@@ -294,8 +361,9 @@
     var rest = list.slice(1);
     return label(TYPE_NAMES[type], TYPE_SUBS[type]) +
       '<div class="lead-wrap">' + leadBlock(list[0]) + "</div>" +
+      (type === "daily" ? flashBar(flashByDate(list[0].date)) : "") +
       (rest.length
-        ? label("往期回顾", "共 " + list.length + " 期") + '<div class="issue-list">' + rest.map(listItem).join("") + "</div>"
+        ? label("往期回顾", "共 " + list.length + " 期") + '<div class="issue-list">' + feedGroups(rest) + "</div>"
         : "");
   }
 
@@ -318,9 +386,9 @@
     return html || '<div class="empty">暂无内容。</div>';
   }
 
-  // 详情页：上一期 / 下一期
+  // 详情页：上一期 / 下一期（只走主刊序列，快讯不插队）
   function prevNextBlock(issue) {
-    var all = sortedIssues();
+    var all = mainIssues();
     var idx = -1;
     all.forEach(function (it, k) { if (it.id === issue.id) idx = k; });
     var newer = idx > 0 ? all[idx - 1] : null;   // 更新的一期
@@ -336,11 +404,48 @@
     return '<nav class="pn-grid">' + card("← 更新", newer) + card("更早 →", older) + "</nav>";
   }
 
+  // 快讯详情页：链接目录模板（非长文排版），水印照常嵌入，出口指回当日主刊
+  function flashPage(issue) {
+    var links = issue.links || [];
+    var sameDay = mainIssues().filter(function (i) { return i.date === issue.date; });
+    var back = sameDay[0];
+    return '<a class="backlink" href="#/archive">← 全部归档</a>' +
+      '<article class="flash-issue">' +
+      '<header class="article-head">' +
+      kicker("flash", "每日链接盘点") +
+      '<h2 class="issue-title">' + esc(issue.title) + "</h2>" +
+      '<div class="issue-meta">' + fmtDate(issue.date) + "</div>" +
+      (issue.summary ? '<p class="issue-summary">' + esc(issue.summary) + "</p>" : "") +
+      "</header>" +
+      '<ol class="flash-full">' + WM + links.map(function (l) {
+        return "<li>" +
+          '<a class="ff-title" href="' + esc(l.u) + '" target="_blank" rel="noopener">' +
+          esc(l.t) + ' <span class="fl-ext">↗</span></a>' +
+          '<div class="ff-src">' + esc(l.src) + "</div>" +
+          (l.note ? '<p class="ff-note">' + esc(l.note) + "</p>" : "") +
+          "</li>";
+      }).join("") + WM + "</ol>" +
+      '<div class="article-actions"><span class="author">' + esc(DATA.author || "") + "</span>" +
+      " · 链接均指向原网站，阅读权限内容请遵守来源站点规则（本页含隐形数字水印）</div>" +
+      (back
+        ? '<p class="flash-back"><a href="' + issueUrl(back) + '">← 回到今日主刊｜' +
+          esc(back.title) + "</a></p>"
+        : "") +
+      "</article>";
+  }
+
   function pageIssue(id) {
     var issue = findIssue(id);
     if (!issue) return '<div class="empty">未找到该期内容。<a href="#/" style="color:var(--site-accent)">返回首页</a></div>';
+    if (issue.type === "flash") return flashPage(issue);
     var link = issue.link
       ? '<p class="origin-link">原文链接：<a href="' + esc(issue.link) + '" target="_blank" rel="noopener">' + esc(issue.linkText || issue.link) + "</a></p>"
+      : "";
+    var sameFlash = flashByDate(issue.date);
+    var flashJump = sameFlash
+      ? '<p class="flash-jump"><a href="' + issueUrl(sameFlash) + '">同期快讯 · ' +
+        esc(sameFlash.date) .replace(/-/g, ".") + " 共 " + (sameFlash.links || []).length +
+        ' 条链接，速览 →</a></p>'
       : "";
     return '<a class="backlink" href="#/' + esc(issue.type) + '">← 返回' + esc(TYPE_NAMES[issue.type] || "首页") + "</a>" +
       '<article class="article">' +
@@ -349,6 +454,7 @@
       '<h2 class="issue-title">' + esc(issue.title) + "</h2>" +
       metaLine(issue) +
       (issue.summary ? '<p class="issue-summary">' + esc(issue.summary) + "</p>" : "") +
+      flashJump +
       "</header>" +
       figureBlock(issue) +
       '<div class="issue-body md">' + WM + renderMarkdown(issue.body || "") + WM + "</div>" +
@@ -398,7 +504,11 @@
     if (au) au.textContent = DATA.author;
   }
   var countEl = document.getElementById("issue-count");
-  if (countEl) countEl.textContent = "已更新 " + DATA.issues.length + " 期";
+  if (countEl) {
+    var nFlash = flashIssues().length;
+    countEl.textContent = "已更新 " + mainIssues().length + " 期" +
+      (nFlash ? " · 快讯 " + nFlash + " 天" : "");
+  }
   var today = document.getElementById("today-label");
   if (today) {
     var d = new Date();
