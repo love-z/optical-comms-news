@@ -8,6 +8,11 @@
    · 快讯详情页为链接目录模板（带编辑点评 + 水印），出口指回当日主刊；
    · 日刊/周刊/月刊详情页自动挂“同期快讯”回链；
    · 信息流按日期分桶，同一天多篇时收进同一个日期章。
+   v5 阅读量：详情页标题下挂一行"本文阅读量"——
+   · 数据源为 Abacus 公共计数 API（免注册、跨访客累计），
+     按文章 id 计数；同一浏览器会话只计一次（sessionStorage 去重），
+     再次打开只读取数值，不再 +1；
+   · 接口不可用 / 超时 / 无 fetch 环境时整行保持隐藏，不影响阅读；
    日常更新不需要修改本文件，只需编辑 content.js
    ============================================================ */
 (function () {
@@ -97,6 +102,56 @@
   // 水印嵌入正文：首部与尾部各一次，肉眼不可见，可复制提取
   function wmText(text) {
     return WM + esc(text) + WM;
+  }
+
+  /* ---------- 阅读量（Abacus 公共计数 API，按文章 id 跨访客累计） ---------- */
+  var VC_BASE = "https://abacus.jasoncameron.dev";
+  var VC_NS = "guangtongxin-optical-news";
+  var VC_TIMEOUT = 6000;
+
+  // 详情页标题下的占位行：拿到数才显示，拿不到保持 hidden
+  function readCountBlock(issue) {
+    return '<div class="read-count" data-vc="' + esc(issue.id) + '" hidden>本文阅读量 <b>0</b></div>';
+  }
+
+  function vcFetch(url) {
+    return new Promise(function (resolve, reject) {
+      if (typeof fetch !== "function") { reject(new Error("no fetch")); return; }
+      var timer = setTimeout(function () { reject(new Error("timeout")); }, VC_TIMEOUT);
+      fetch(url)
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (j) { clearTimeout(timer); resolve(j && Number(j.value)); })
+        .catch(function (e) { clearTimeout(timer); reject(e); });
+    });
+  }
+
+  function loadReadCount(el) {
+    var id = el.getAttribute("data-vc");
+    if (!id) return;
+    var counted = false;
+    try {
+      if (typeof sessionStorage !== "undefined" && !sessionStorage.getItem("vc-" + id)) {
+        sessionStorage.setItem("vc-" + id, "1");
+        counted = true;
+      }
+    } catch (e) { /* 无痕模式等存储不可用：退化为每次只读，不重复计数 */ }
+    var url = VC_BASE + "/" + (counted ? "hit" : "get") + "/" + VC_NS + "/" + encodeURIComponent(id);
+    vcFetch(url).then(function (n) {
+      if (!isFinite(n) || n < 1) return;
+      el.innerHTML = "本文阅读量 <b>" + n + "</b> · 按打开人数累计，同一会话只计一次";
+      el.hidden = false;
+    }).catch(function () { /* 统计服务不可用：保持隐藏，正文不受影响 */ });
+  }
+
+  function activateReadCounts() {
+    var els;
+    try {
+      els = document.querySelectorAll("[data-vc]");
+    } catch (e) { return; } /* 非浏览器环境（如校验沙箱）不认识该选择器 */
+    if (!els || !els.length) return;
+    for (var i = 0; i < els.length; i++) {
+      try { loadReadCount(els[i]); } catch (e) { /* 沙箱元素缺接口：跳过 */ }
+    }
   }
 
   /* ---------- 轻量 Markdown 渲染（正文用） ----------
@@ -415,6 +470,7 @@
       kicker("flash", "每日链接盘点") +
       '<h2 class="issue-title">' + esc(issue.title) + "</h2>" +
       '<div class="issue-meta">' + fmtDate(issue.date) + "</div>" +
+      readCountBlock(issue) +
       (issue.summary ? '<p class="issue-summary">' + esc(issue.summary) + "</p>" : "") +
       "</header>" +
       '<ol class="flash-full">' + WM + links.map(function (l) {
@@ -453,6 +509,7 @@
       kicker(issue.type) +
       '<h2 class="issue-title">' + esc(issue.title) + "</h2>" +
       metaLine(issue) +
+      readCountBlock(issue) +
       (issue.summary ? '<p class="issue-summary">' + esc(issue.summary) + "</p>" : "") +
       flashJump +
       "</header>" +
@@ -487,6 +544,7 @@
     for (var i = 0; i < links.length; i++) {
       links[i].classList.toggle("active", links[i].getAttribute("data-tab") === activeTab);
     }
+    activateReadCounts();
   }
 
   /* ---------- 初始化 ---------- */
